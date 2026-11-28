@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShlokaScript</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;700&family=Tiro+Devanagari+Sanskrit:ital@0;1&display=swap" rel="stylesheet">
+<style>
+/* Layout: one reading column of manuscript folios, ruled in vermilion like a pothi; tools sit above. */
+:root{
+  --ground:#cfe6ff; --folio:#fbfdff; --ink:#1b2254; --muted:#555d85; --vermilion:#b32d1c; --on-vermilion:#fff; --rule:#a3c8ee;
+  --display:"Tiro Devanagari Sanskrit","Noto Serif Devanagari",Georgia,serif;
+  --body:"Mukta",system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--ground)}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.55 var(--body)}
+.wrap{max-width:820px;margin:0 auto;padding:24px 16px 64px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-bottom:8px}
+h1{font:400 clamp(1.5rem,5vw,1.9rem)/1.2 var(--display);margin:0}
+.brand{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}
+.credit{color:var(--muted);font-size:.8rem}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--rule);background:var(--folio);border-radius:4px;padding:6px 14px;font-weight:500}
+button:hover{border-color:var(--ink)}
+button:disabled{opacity:.5;cursor:default}
+button.primary{background:var(--vermilion);border-color:var(--vermilion);color:var(--on-vermilion)}
+:focus-visible{outline:2px solid var(--vermilion);outline-offset:2px}
+.tools{margin:20px 0}
+#search{font-size:1.1rem;padding:11px 16px;border:2px solid var(--muted);border-radius:999px}
+input[type=search],.field input,.field textarea{width:100%;background:var(--folio);border:1px solid var(--rule);border-radius:4px;padding:8px 12px}
+.toggles{display:flex;gap:16px;margin-left:auto;color:var(--muted)}
+.toggles label{display:flex;gap:6px;align-items:center;cursor:pointer}
+input[type=checkbox]{accent-color:var(--vermilion);width:16px;height:16px}
+.notice{border-left:4px solid var(--vermilion);background:var(--folio);padding:10px 14px;margin:16px 0}
+#status{color:var(--muted);min-height:1.5em;margin:0 0 8px}
+#list{display:flex;flex-direction:column;gap:10px}
+.detail-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin:20px 0 12px}
+.name{width:100%;text-align:left;font:400 1.35rem/1.6 var(--display);padding:12px 18px;display:flex;justify-content:space-between;align-items:center;gap:12px;overflow-wrap:anywhere}
+.name::after{content:"›";color:var(--muted)}
+.manage{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:10px}
+button.remove{color:var(--vermilion);border-color:var(--vermilion)}
+.facts{display:grid;gap:10px;margin:16px 0;padding:14px 0;border-block:1px solid var(--rule);text-align:center}
+.facts dt{color:var(--muted);font-size:.9rem}
+.facts dd{margin:0;font-size:1.15rem;font-weight:500;white-space:pre-wrap;overflow-wrap:anywhere}
+.facts dd.missing{color:var(--muted);font-weight:400;font-size:1rem}
+.folio{background:var(--folio);border:1px solid var(--rule);padding:6px 10px}
+.folio-inner{border-inline:3px double var(--vermilion);padding:12px clamp(12px,4vw,32px)}
+.folio h2{font:400 1.9rem/1.5 var(--display);text-align:center;margin:0;overflow-wrap:anywhere}
+.verse{font:400 clamp(1.35rem,4.5vw,1.75rem)/1.9 var(--display);text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;margin:18px 0}
+.danda{color:var(--vermilion)}
+.meaning{max-width:62ch;margin:0 auto 16px;white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid var(--rule);padding-top:12px}
+.folio-foot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;align-items:center}
+.actions{display:flex;gap:8px}
+.actions button{font-size:.9rem;padding:3px 12px}
+.empty{text-align:center;color:var(--muted);padding:24px 0}
+dialog{width:min(640px,calc(100% - 24px));max-height:calc(100% - 24px);background:var(--ground);color:var(--ink);border:1px solid var(--rule);border-top:4px solid var(--vermilion);border-radius:6px;padding:20px;overflow:auto}
+dialog::backdrop{background:rgb(8 10 32/.65)}
+dialog h2{font:400 1.6rem/1.3 var(--display);margin:0 0 12px}
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:14px}
+.field label{font-weight:500}
+.field textarea{resize:vertical}
+#f-text{font:400 1.3rem/1.8 var(--display)}
+.hint{color:var(--muted);font-size:.88rem}
+.header-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-left:auto}
+.pill{display:inline-flex;align-items:center;gap:8px;background:#1b2254;border-radius:999px;padding:5px 14px;font-weight:700;font-size:.9rem}
+.pill::before{content:"";width:14px;height:14px;border-radius:50%;flex:none}
+.pill.syncing{color:#ffd633}
+.pill.syncing::before{border:3px solid rgb(255 214 51/.3);border-top-color:#ffd633;animation:spin .8s linear infinite}
+.pill.synced{color:#4ade80;animation:appear .3s ease-out}
+.pill.synced::before{background:#4ade80;animation:pulse 1s ease-out 2}
+.pill.failed{color:#ff8a80;animation:shake .45s ease-in-out}
+.pill.failed::before{background:#ff5a4d}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes appear{from{opacity:0;transform:scale(.85)}}
+@keyframes pulse{from{box-shadow:0 0 0 0 rgb(74 222 128/.8)}to{box-shadow:0 0 0 8px rgb(74 222 128/0)}}
+@keyframes shake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+@media (prefers-reduced-motion:reduce){.pill,.pill.synced::before{animation:none}.pill.syncing::before{animation-duration:2s}}
+.error{color:var(--vermilion);font-weight:500;margin:0 0 10px}
+.buttons{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;align-items:center}
+.buttons p{margin:0 auto 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><h1>ShlokaScript</h1><span class="credit">Developed by Arjun</span></div>
+    <div class="header-actions">
+      <div id="sync" role="status" aria-live="polite"></div>
+      <button id="add" class="primary" disabled>Add shloka</button>
+    </div>
+  </header>
+  <div id="notice" class="notice" role="status" hidden></div>
+  <div class="tools" id="tools" hidden>
+    <input type="search" id="search" placeholder="Search shlokas" aria-label="Search shlokas">
+  </div>
+  <div class="detail-bar" id="detail-bar" hidden>
+    <button type="button" id="back"><span aria-hidden="true">← </span>All shlokas</button>
+    <div class="toggles">
+      <label><input type="checkbox" id="show-meaning" checked> Meaning</label>
+    </div>
+  </div>
+  <p id="status" aria-live="polite">Opening your shlokas…</p>
+  <main id="list"></main>
+</div>
+
+<dialog id="editor" aria-labelledby="editor-title">
+  <form id="form" novalidate>
+    <h2 id="editor-title">Add shloka</h2>
+    <div class="field"><label for="f-title">Name of shloka</label><input id="f-title" maxlength="200"></div>
+    <div class="field"><label for="f-deity">Dedicated god</label><input id="f-deity" maxlength="200" placeholder="Which god is it dedicated to?"></div>
+    <div class="field"><label for="f-when">Time of chant</label><input id="f-when" maxlength="300" placeholder="When do you chant it?"></div>
+    <div class="field"><label for="f-level">Level learned in</label><input id="f-level" maxlength="100" list="levels" autocomplete="off" placeholder="For example, Level 2"><datalist id="levels"></datalist></div>
+    <div class="field">
+      <label for="f-text">Shloka</label>
+      <textarea id="f-text" rows="4" maxlength="5000" placeholder="For example, Saraswathi Namastubhyam" spellcheck="false" autocorrect="off"></textarea>
+    </div>
+    <div class="field">
+      <label for="f-meaning">Meaning</label>
+      <textarea id="f-meaning" rows="3" maxlength="8000"></textarea>
+    </div>
+    <p class="hint">Only the name and the shloka are required.</p>
+    <p class="error" id="form-error" role="alert" hidden></p>
+    <div class="buttons" id="main-buttons">
+      <button type="button" id="cancel">Cancel</button>
+      <button type="submit" class="primary" id="save">Save shloka</button>
+    </div>
+    <div class="buttons" id="discard-buttons" hidden>
+      <p>Discard your changes?</p>
+      <button type="button" id="keep">Keep editing</button>
+      <button type="button" class="primary" id="discard">Discard</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="confirm" aria-labelledby="confirm-title">
+  <h2 id="confirm-title">Remove this shloka?</h2>
+  <p id="confirm-name"></p>
+  <p class="error" id="confirm-error" role="alert" hidden></p>
+  <div class="buttons">
+    <button type="button" id="confirm-no">Keep it</button>
+    <button type="button" class="primary" id="confirm-yes">Remove shloka</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+
+/* ============================================================
+   PASTE YOUR SYNC_URL BETWEEN THE QUOTES BELOW, THEN SAVE.
+   It is the Google Apps Script web app URL ending in /exec
+   ============================================================ */
+const SYNC_URL = "https://script.google.com/macros/s/AKfycbwDDfH3tgeGmikL6zJrBM9Gl_jdPBD0PZlDamaMmA_cR2Sa9xMdQ0Wi530JnSdPaOY5sw/exec";
+
+/* ---------- State ---------- */
+let items = [], ready = false, store = null, openId = null;
+
+const str = v => typeof v === "string" ? v : "";
+const clean = (id,d) => ({id, text:str(d.text), title:str(d.title), deity:str(d.deity), when:str(d.when), level:str(d.level), meaning:str(d.meaning), created:Number(d.created)||0,
+  // Details saved by earlier versions are carried along, so editing never erases them.
+  older:Object.fromEntries(["translit","source","tags"].filter(k => k in d).map(k => [k,d[k]]))});
+const fold = s => s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+const newId = () => "s" + Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+
+function prefs(){
+  try{ return JSON.parse(localStorage.getItem("shlokascript:view")) || {}; }catch{ return {}; }
+}
+
+/* ---------- Rendering ---------- */
+function el(tag, cls, text){
+  const n = document.createElement(tag);
+  if(cls) n.className = cls;
+  if(text != null) n.textContent = text;
+  return n;
+}
+function button(label, fn, cls){
+  const b = el("button", cls, label); b.type = "button"; b.addEventListener("click", () => fn(b)); return b;
+}
+function verse(text){
+  const p = el("p","verse");
+  text.split(/([।॥|]+)/).forEach((part,i) => p.append(i % 2 ? el("span","danda",part) : part));
+  return p;
+}
+function folio(s){
+  const card = el("article","folio"), inner = el("div","folio-inner");
+  const heading = el("h2",null,s.title); heading.tabIndex = -1;
+  const facts = el("dl","facts");
+  [["Dedicated god",s.deity],["Time of chant",s.when],["Level learned in",s.level]].forEach(([label,value]) => {
+    const group = el("div");
+    group.append(el("dt",null,label), el("dd", value ? null : "missing", value || "Not added yet. Select Edit shloka to add it."));
+    facts.append(group);
+  });
+  const manage = el("div","manage");
+  manage.append(button("Edit shloka", () => openEditor(s)), button("Remove shloka", () => askDelete(s), "remove"));
+  inner.append(heading, manage, facts, verse(s.text));
+  if(s.meaning && $("show-meaning").checked) inner.append(el("p","meaning",s.meaning));
+  const foot = el("div","folio-foot"), actions = el("div","actions");
+  actions.append(
+    button("Copy", async b => {
+      const all = [s.title, s.deity && "Dedicated god: " + s.deity, s.when && "Time of chant: " + s.when, s.level && "Level learned in: " + s.level,
+        s.text, s.meaning].filter(Boolean).join("\n\n");
+      try{ await navigator.clipboard.writeText(all); b.textContent = "Copied"; }
+      catch{ b.textContent = "Copy blocked"; }
+      setTimeout(() => b.textContent = "Copy", 1800);
+    })
+  );
+  foot.append(actions); inner.append(foot); card.append(inner);
+  return card;
+}
+function nameRow(s){
+  const b = button(s.title || "Untitled shloka", () => show(s.id), "name");
+  b.dataset.id = s.id; return b;
+}
+/* The page address carries the open shloka, so the browser's Back button works. */
+function show(id){
+  const from = openId;
+  openId = id;
+  try{ if(location.hash.slice(1) !== (id || "")) location.hash = id || ""; }catch{}
+  render(); focusView(from);
+}
+function focusView(from){
+  window.scrollTo(0,0);
+  if(openId) $("list").querySelector("h2")?.focus({preventScroll:true});
+  else if(from) $("list").querySelector(`[data-id="${CSS.escape(from)}"]`)?.focus();
+}
+/* Numbered levels come first in numeric order, then other level names, then shlokas with no level. */
+function byLevel(a,b){
+  const rank = s => { const n = s.level.match(/\d+/); return n ? [0,Number(n[0])] : s.level ? [1,0] : [2,0]; };
+  const [groupA,numberA] = rank(a), [groupB,numberB] = rank(b);
+  return groupA - groupB || numberA - numberB || (groupA === 1 ? a.level.localeCompare(b.level) : 0)
+    || a.title.localeCompare(b.title, undefined, {numeric:true, sensitivity:"base"});
+}
+/* Evens out common spellings of a name, so Saraswathi finds Saraswati and Shiv finds Shiva. */
+const TITLES = new Set(["lord","god","goddess","sri","ma"]);
+const nameWords = name => fold(name).replace(/x/g,"ks").replace(/w/g,"v").replace(/([tsd])h/g,"$1")
+  .replace(/aa/g,"a").replace(/ee/g,"i").replace(/oo/g,"u")
+  .split(/[^\p{L}\p{M}\p{N}]+/u).filter(w => w && !TITLES.has(w))
+  .map(w => w.length > 3 ? w.replace(/a$/,"") : w);
+function dedicatedTo(shloka, searched){
+  const god = nameWords(shloka.deity);
+  return searched.every(word => god.some(g => g.startsWith(word)));
+}
+function render(){
+  if(!ready) return;
+  $("add").disabled = false;
+  const open = items.find(s => s.id === openId);
+  $("detail-bar").hidden = !open;
+  $("status").hidden = !!open;
+  $("tools").hidden = !!open;
+  if(open){ $("list").replaceChildren(folio(open)); return; }
+  const list = $("list");
+  if(items.length === 0){
+    $("status").textContent = "You haven't added any shlokas yet. Select Add shloka to add your first one.";
+    list.replaceChildren();
+    return;
+  }
+  const q = fold($("search").value.trim());
+  // "Level 1" lists that level only, so it doesn't also match Level 10 or a mention elsewhere.
+  const wanted = q.match(/^level\s*[-:]?\s*(\d+)$/);
+  // A god's or goddess's name lists the shlokas dedicated to them, not every mention of the name.
+  const searched = nameWords(q);
+  const forGod = !wanted && q.length >= 3 && searched.length ? items.filter(s => dedicatedTo(s, searched)) : [];
+  const shown = (forGod.length ? forGod : items)
+    .filter(s => forGod.length ? true : wanted
+      ? Number(s.level.match(/\d+/)?.[0] ?? NaN) === Number(wanted[1])
+      : !q || fold([s.title,s.deity,s.when,s.level,s.text,s.meaning].join("\n")).includes(q))
+    .sort(byLevel);
+  const total = items.length + (items.length === 1 ? " shloka" : " shlokas");
+  $("status").textContent = shown.length === items.length ? total : `Showing ${shown.length} of ${total}`;
+  list.replaceChildren(...shown.map(nameRow));
+  if(!shown.length) list.append(el("p","empty","Nothing matches. Try a different search."));
+}
+
+/* ---------- Sync to Google Sheets ---------- */
+const QUEUE_KEY = "shlokascript:queue", TARGET_KEY = "shlokascript:synced-to";
+const syncUrl = SYNC_URL.trim();
+let waiting = [], syncing = false, hideTimer = null;
+try{ waiting = JSON.parse(localStorage.getItem(QUEUE_KEY)) || []; }catch{}
+const keepQueue = () => { try{ localStorage.setItem(QUEUE_KEY, JSON.stringify(waiting)); }catch{} };
+
+function syncStatus(state){
+  clearTimeout(hideTimer);
+  const labels = {syncing:"Syncing to Sheets", synced:"Synced to Sheets", failed:"Sync failed"};
+  $("sync").replaceChildren(...(state ? [el("span","pill " + state, labels[state])] : []));
+  if(state === "synced") hideTimer = setTimeout(() => syncStatus(null), 4000);
+}
+/* Succeeds only when the script confirms that this exact change is in the sheet. */
+async function send(change){
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30000);
+  try{
+    // A plain-text body lets the browser send this to Apps Script without a preliminary request.
+    const response = await fetch(syncUrl, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"},
+      body:JSON.stringify(change), signal:controller.signal});
+    const reply = await response.json();
+    if(!response.ok || reply.ok !== true || reply.id !== change.id) throw new Error(reply.error || "The sheet did not confirm the change.");
+  }finally{
+    clearTimeout(timer);
+  }
+}
+/* Sends waiting changes one at a time, in order. A change stays queued until the sheet has it. */
+async function flushQueue(){
+  if(!syncUrl || syncing || !waiting.length) return;
+  syncing = true; syncStatus("syncing");
+  try{
+    while(waiting.length){
+      await send(waiting[0]);
+      waiting.shift(); keepQueue();
+    }
+    syncStatus("synced");
+  }catch(error){
+    console.error("Sync failed:", error);
+    syncStatus("failed");
+  }finally{
+    syncing = false;
+  }
+}
+function sheetSync(change){
+  if(!syncUrl) return;
+  waiting.push(change); keepQueue();
+  flushQueue();
+}
+/* The first time a SYNC_URL is used, shlokas that were already saved are sent too. */
+function startSync(){
+  if(!syncUrl) return;
+  let target = null;
+  try{ target = localStorage.getItem(TARGET_KEY); }catch{}
+  if(target !== syncUrl){
+    items.forEach(s => waiting.push({type:"save", id:s.id,
+      shloka:{title:s.title, deity:s.deity, when:s.when, level:s.level, text:s.text, meaning:s.meaning}}));
+    keepQueue();
+    try{ localStorage.setItem(TARGET_KEY, syncUrl); }catch{}
+  }
+  flushQueue();
+}
+/* Failed changes are retried when you reopen the app, come back online, and every minute. */
+window.addEventListener("online", flushQueue);
+setInterval(flushQueue, 60000);
+
+/* ---------- Editor ---------- */
+const FIELDS = ["title","deity","when","level","text","meaning"];
+let editing = null, initial = "", saving = false;
+const formValues = () => Object.fromEntries(FIELDS.map(f => [f, $("f-"+f).value]));
+function showDiscard(on){ $("discard-buttons").hidden = !on; $("main-buttons").hidden = on; }
+function openEditor(s){
+  $("levels").replaceChildren(...[...new Set(items.map(i => i.level).filter(Boolean))].sort().map(l => new Option(l)));
+  editing = s ? {id:s.id, created:s.created, older:s.older} : {id:newId(), created:0, older:{}};
+  $("editor-title").textContent = s ? "Edit shloka" : "Add shloka";
+  FIELDS.forEach(f => $("f-"+f).value = s ? s[f] : "");
+  initial = JSON.stringify(formValues());
+  $("form-error").hidden = true; showDiscard(false);
+  $("editor").showModal(); $("f-title").focus();
+}
+function requestClose(){
+  if(saving) return;
+  if(JSON.stringify(formValues()) !== initial){ showDiscard(true); $("keep").focus(); }
+  else $("editor").close();
+}
+$("add").addEventListener("click", () => openEditor(null));
+$("cancel").addEventListener("click", requestClose);
+$("keep").addEventListener("click", () => { showDiscard(false); $("f-text").focus(); });
+$("discard").addEventListener("click", () => $("editor").close());
+$("editor").addEventListener("keydown", e => { if(e.key === "Escape"){ e.preventDefault(); requestClose(); } });
+$("editor").addEventListener("cancel", e => { e.preventDefault(); requestClose(); });
+function writeError(e){
+  if(e && e.code === "quota_exceeded") return "Storage is full. Remove a shloka and try again.";
+  if(e && e.code === "invalid_argument") return "This couldn't be saved. You may only have view access to this app.";
+  return "That didn't save. Check your connection and try again.";
+}
+$("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  if(saving) return;
+  const v = formValues(), text = v.text.trim();
+  const missing = !v.title.trim() ? ["title","Enter the name of the shloka before saving."] : !text ? ["text","Enter the shloka before saving."] : null;
+  if(missing){ $("form-error").textContent = missing[1]; $("form-error").hidden = false; $("f-"+missing[0]).focus(); return; }
+  const data = {
+    ...editing.older, text, meaning:v.meaning.trim(),
+    title:v.title.trim(), deity:v.deity.trim(), when:v.when.trim(), level:v.level.trim(),
+    created:editing.created || Date.now()
+  };
+  saving = true; $("save").disabled = true; $("save").textContent = "Saving…"; $("form-error").hidden = true;
+  try{
+    await store.save(editing.id, data);
+    sheetSync({type:"save", id:editing.id, shloka:data});
+    // A new shloka should be visible, so clear any filter that would hide it.
+    if(!editing.created){ $("search").value = ""; render(); }
+    $("editor").close();
+  }catch(err){
+    $("form-error").textContent = writeError(err); $("form-error").hidden = false;
+  }finally{
+    saving = false; $("save").disabled = false; $("save").textContent = "Save shloka";
+  }
+});
+
+/* ---------- Delete ---------- */
+let doomed = null;
+function askDelete(s){
+  doomed = s.id; $("confirm-name").textContent = s.title; $("confirm-error").hidden = true;
+  $("confirm").showModal(); $("confirm-no").focus();
+}
+$("confirm-no").addEventListener("click", () => $("confirm").close());
+$("confirm-yes").addEventListener("click", async () => {
+  $("confirm-yes").disabled = true;
+  const id = doomed;
+  try{ await store.remove(id); sheetSync({type:"remove", id}); $("confirm").close(); }
+  catch(e){ $("confirm-error").textContent = "That didn't remove it. Try again in a moment."; $("confirm-error").hidden = false; }
+  finally{ $("confirm-yes").disabled = false; }
+});
+
+/* ---------- View controls ---------- */
+const saved = prefs();
+$("show-meaning").checked = saved.meaning !== false;
+$("show-meaning").addEventListener("change", () => {
+  try{ localStorage.setItem("shlokascript:view", JSON.stringify({meaning:$("show-meaning").checked})); }catch{}
+  render();
+});
+$("search").addEventListener("input", render);
+$("back").addEventListener("click", () => show(null));
+window.addEventListener("hashchange", () => {
+  const id = location.hash.slice(1) || null;
+  if(id === openId) return;
+  const from = openId; openId = id; render(); focusView(from);
+});
+openId = location.hash.slice(1) || null;
+
+/* ---------- Storage ---------- */
+function notice(msg){ $("notice").textContent = msg || ""; $("notice").hidden = !msg; }
+
+function localStore(){
+  const KEY = "shlokascript:items";
+  let memory = {};
+  try{ memory = JSON.parse(localStorage.getItem(KEY)) || {}; }catch{}
+  let persistent = true;
+  const refresh = () => { items = Object.entries(memory).map(([id,d]) => clean(id,d)); render(); };
+  const flush = () => {
+    try{ localStorage.setItem(KEY, JSON.stringify(memory)); }
+    catch{ persistent = false; notice("This browser isn't keeping data. Shlokas will be lost when you close the page."); }
+    refresh();
+  };
+  store = {
+    async save(id,data){ memory[id] = data; flush(); },
+    async remove(id){ delete memory[id]; flush(); }
+  };
+  ready = true; refresh();
+  startSync();
+}
+
+async function start(){
+  let db = null, uid = null;
+  try{
+    if(window.claude?.use){
+      const [d,user] = await Promise.all([window.claude.use("db"), window.claude.use("user")]);
+      db = d; uid = user ? await user.id() : null;
+    }
+  }catch{}
+  if(!db || !uid){ localStore(); return; }
+  const col = db.collection("data/users/" + uid);
+  store = {
+    save:(id,data) => col.doc(id).set(data),
+    remove:id => col.doc(id).delete()
+  };
+  const slow = setTimeout(() => {
+    notice("Your saved shlokas can't be reached yet. They'll appear when the connection returns.");
+  }, 10000);
+  col.onSnapshot(snap => {
+    // An unconfirmed empty result isn't proof that there is nothing saved.
+    if(snap.empty && snap.metadata.fromCache && !ready) return;
+    if(!snap.metadata.fromCache){ clearTimeout(slow); notice(""); }
+    items = snap.docs.map(d => clean(d.id, d.data()));
+    ready = true; render();
+  }, () => {
+    clearTimeout(slow);
+    $("status").textContent = "";
+    notice("Your shlokas couldn't be loaded. Reload the page to try again.");
+  });
+}
+
+/* Keep an open, unsaved shloka across app updates. */
+window.claude?.hot?.snapshot(() => $("editor").open ? {editing, initial, values:formValues(), heading:$("editor-title").textContent} : {});
+function restore(d){
+  if(!d || !d.values) return;
+  openEditor(null);
+  ({editing, initial} = d);
+  $("editor-title").textContent = d.heading;
+  FIELDS.forEach(f => $("f-"+f).value = d.values[f] || "");
+}
+const boot = data => start().then(() => restore(data));
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
