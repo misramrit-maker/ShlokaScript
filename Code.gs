@@ -1,107 +1,104 @@
-// ShlokaScript sync: keeps the "Shlokas" tab of this Google Sheet up to date.
-const SHEET_NAME = 'Shlokas';
-const HEADERS = ['Name of shloka', 'Dedicated god', 'Time of chant', 'Level learned in', 'Shloka', 'Meaning', 'ID'];
-const KEYS = ['title', 'deity', 'when', 'level', 'text', 'meaning', 'id'];
+// ShlokaScript sync. Paste into Extensions > Apps Script of your Google Sheet.
+const SHEETS = {
+  shlokas: { name: "Shlokas", cols: ["id", "title", "deity", "category", "text", "meaning"] },
+  words:   { name: "Words",   cols: ["id", "word", "meaning"] }
+};
 
-// The app connects here, then sends every added, edited or removed shloka.
 function doPost(e) {
   const lock = LockService.getScriptLock();
-  let locked = false;
   try {
-    const change = JSON.parse(e.postData.contents);
-    if (!change.id) throw new Error('The shloka ID is missing.');
-    if (['setup', 'save', 'remove'].indexOf(change.type) < 0) throw new Error('Unknown change.');
-    if (change.type === 'save' && !change.shloka) throw new Error('The shloka details are missing.');
-
-    // One change at a time, so two saves never write over each other.
     lock.waitLock(20000);
-    locked = true;
-    const sheet = getSheet_();
-    if (change.type === 'save') save_(sheet, change.id, change.shloka);
-    else if (change.type === 'remove') remove_(sheet, change.id);
-    SpreadsheetApp.flush();
-    return reply_({ ok: true, id: change.id });
-  } catch (error) {
-    return reply_({ ok: false, error: String(error.message || error) });
-  } finally {
-    if (locked) lock.releaseLock();
-  }
-}
-
-// Open the web app URL in a browser to add the headings and check that the script is running.
-function doGet() {
-  setupSheet();
-  return reply_({ ok: true, message: 'ShlokaScript sync is running.' });
-}
-
-// Creates the "Shlokas" tab and its headings. You can also run this from the script editor.
-function setupSheet() {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-  try {
-    getSheet_();
-    SpreadsheetApp.flush();
+    const ops = JSON.parse(e.postData.contents).ops || [];
+    ops.forEach(applyOp);
+    return reply({ ok: true, shlokas: readAll("shlokas"), words: readAll("words") });
+  } catch (err) {
+    return reply({ ok: false, error: String(err) });
   } finally {
     lock.releaseLock();
   }
 }
 
-function reply_(result) {
-  return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+function reply(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
-function getSheet_() {
+// Returns the tab, creating it and any missing headings
+function getSheet(kind) {
+  const conf = SHEETS[kind];
   const book = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = book.getSheetByName(SHEET_NAME) || book.insertSheet(SHEET_NAME);
-  ensureHeadings_(sheet);
+  let sheet = book.getSheetByName(conf.name);
+  if (!sheet) sheet = book.insertSheet(conf.name);
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(conf.cols);
+    return sheet;
+  }
+  const first = sheet.getDataRange().getValues()[0].map(function (h) { return String(h).trim().toLowerCase(); });
+  const known = conf.cols.some(function (c) { return first.indexOf(c) >= 0; });
+  let next = first.length;
+  if (!known) {               // no heading row yet: make one above your rows
+    sheet.insertRowBefore(1);
+    next = 0;
+  }
+  conf.cols.forEach(function (c) {
+    if (!known || first.indexOf(c) < 0) sheet.getRange(1, ++next).setValue(c);
+  });
   return sheet;
 }
 
-// Adds the headings if they are missing, and repairs them if one has been changed.
-function ensureHeadings_(sheet) {
-  const range = sheet.getRange(1, 1, 1, HEADERS.length);
-  const current = range.getValues()[0].map(String);
-  if (current.join('|') === HEADERS.join('|')) return;
-
-  const blank = current.join('') === '';
-  const oldHeadings = current[0] === HEADERS[0] || current[HEADERS.length - 1] === 'ID';
-  // If the first row holds something else, move it down so nothing is overwritten.
-  if (!blank && !oldHeadings) sheet.insertRowBefore(1);
-
-  sheet.getRange(1, 1, 1, HEADERS.length)
-    .setValues([HEADERS])
-    .setFontWeight('bold')
-    .setBackground('#cfe6ff');
-  sheet.setFrozenRows(1);
-  sheet.setColumnWidths(1, HEADERS.length, 180);
+function headings(values) {
+  return values[0].map(function (h) { return String(h).trim().toLowerCase(); });
 }
 
-function findRow_(sheet, id) {
-  const count = sheet.getLastRow() - 1;
-  if (count < 1) return 0;
-  const ids = sheet.getRange(2, KEYS.indexOf('id') + 1, count, 1).getValues();
-  for (let i = 0; i < ids.length; i++) {
-    if (String(ids[i][0]) === String(id)) return i + 2;
+// Stops text such as "=..." being run as a formula
+function safe(v) {
+  const s = String(v === undefined || v === null ? "" : v);
+  return /^[=+\-@']/.test(s) ? "'" + s : s;
+}
+
+function applyOp(op) {
+  const sheet = getSheet(op.kind);
+  const values = sheet.getDataRange().getValues();
+  const head = headings(values);
+  const idCol = head.indexOf("id");
+  let row = -1;
+  for (let r = 1; r < values.length; r++) {
+    if (String(values[r][idCol]) === op.item.id) { row = r; break; }
   }
-  return 0;
-}
-
-// Updates the row with this ID, or adds a new row. Sending the same change twice is harmless.
-function save_(sheet, id, shloka) {
-  // The leading apostrophe stores each value as plain text, never as a formula, number or date.
-  const values = KEYS.map(function (key) {
-    const value = key === 'id' ? id : shloka[key];
-    return value ? "'" + value : '';
+  if (op.action === "delete") {
+    if (row > 0) sheet.deleteRow(row + 1);
+    return;
+  }
+  const line = head.map(function (h, c) {
+    if (SHEETS[op.kind].cols.indexOf(h) >= 0) return safe(op.item[h]);
+    return row > 0 ? values[row][c] : "";   // keep your own extra columns
   });
-  const row = findRow_(sheet, id);
-  if (row) sheet.getRange(row, 1, 1, KEYS.length).setValues([values]);
-  else sheet.appendRow(values);
+  const target = row > 0 ? row + 1 : sheet.getLastRow() + 1;
+  // plain text, so that entries such as "1-2" are not turned into dates
+  sheet.getRange(target, 1, 1, line.length).setNumberFormat("@").setValues([line]);
 }
 
-function remove_(sheet, id) {
-  const row = findRow_(sheet, id);
-  if (!row) return;
-  // Google Sheets won't delete the only row below a frozen heading, so add a spare first.
-  if (sheet.getMaxRows() === 2) sheet.insertRowAfter(2);
-  sheet.deleteRow(row);
+// Reads every row. Rows you type by hand get an id automatically.
+function readAll(kind) {
+  const sheet = getSheet(kind);
+  const values = sheet.getDataRange().getValues();
+  const head = headings(values);
+  const seen = {};
+  const cols = SHEETS[kind].cols;
+  const nameKey = cols[1];
+  const out = [];
+  for (let r = 1; r < values.length; r++) {
+    const item = {};
+    cols.forEach(function (k) {
+      const c = head.indexOf(k);
+      item[k] = c >= 0 ? String(values[r][c]) : "";
+    });
+    if (!item[nameKey].trim()) continue;
+    if (!item.id || seen[item.id]) {   // new row, or a copied one
+      item.id = Utilities.getUuid();
+      sheet.getRange(r + 1, head.indexOf("id") + 1).setValue(item.id);
+    }
+    seen[item.id] = true;
+    out.push(item);
+  }
+  return out;
 }
