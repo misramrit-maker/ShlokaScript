@@ -23,7 +23,6 @@ header p{margin:2px 0 0}
 #tabs{display:flex;margin-bottom:14px;border-bottom:1px solid #f0b8b8}
 #tabs button{flex:1;border:0;border-bottom:3px solid transparent;border-radius:0}
 #tabs button[aria-pressed="true"]{border-bottom-color:#c00000}
-#chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
 .card{display:block;width:100%;text-align:left;border-radius:14px;padding:14px 16px;margin-bottom:10px;font-size:16px;font-weight:600}
 .empty{border:1px dashed #f0b8b8;border-radius:14px;padding:32px 20px;text-align:center}
 dialog{width:min(680px,calc(100% - 24px));max-height:90vh;border:1px solid #f0b8b8;border-radius:18px;background:#fff;color:#c00000;padding:20px}
@@ -50,9 +49,8 @@ dialog label{display:block;margin:12px 0 4px;font-weight:500}
   <div><div class="line"><h1>ShlokaScript</h1><b>Developed by Arjun</b></div><p id="count"></p><p id="warn" role="alert"></p></div>
   <div class="line"><button class="primary" id="addBtn">+ Add shloka</button><button class="primary" id="wordBtn">+ Add Word</button></div>
 </header>
-<input id="search" type="search" placeholder="Search name, words or meaning" aria-label="Search">
+<input id="search" type="search" placeholder="Search god, goddess, shloka or category" aria-label="Search">
 <div id="tabs"><button id="tabWords">Words</button><button id="tabShlokas">Shlokas</button></div>
-<div id="chips"></div>
 <div id="list"></div>
 
 <dialog id="reader">
@@ -91,14 +89,14 @@ dialog label{display:block;margin:12px 0 4px;font-weight:500}
 </main>
 <script>
 // Paste your Apps Script web app URL (ends in /exec) between the quotes.
-const Sync_URL = "https://script.google.com/macros/s/AKfycbz3PblDnvtHNCZeI9-he-OE1fLV0QXZjGKZF9tVfPH3t1h1b-e2KjHsW1q1crf8XFKkZQ/exec";
+const Sync_URL = "";
 
 const $ = id => document.getElementById(id);
 const F = ["title", "deity", "category", "text", "meaning"];
 const KEY = "shlokascript";
 // data = what this device shows; queue = changes not yet written to the sheet
 let data = { shlokas: [], words: [] }, queue = [];
-let tab = "shlokas", filter = "", current = null, editing = null, doomed = null, syncing = false, again = false, failed = false, hideTimer;
+let tab = "shlokas", current = null, editing = null, doomed = null, syncing = false, again = false, failed = false, hideTimer;
 
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text || ""; if (cls) e.className = cls; return e; };
@@ -164,17 +162,16 @@ async function sync(quiet) {
   if (again) { again = false; sync(); }
 }
 
+// Every typed word must appear somewhere; titles such as "Lord" are ignored
+const has = (i, keys, q) => {
+  const hay = keys.map(k => i[k] || "").join(" ").toLowerCase();
+  return q.toLowerCase().split(/\s+/).filter(t => t && !/^(lord|god|goddess|shri|sri)$/.test(t)).every(t => hay.includes(t));
+};
+
 function render() {
   const q = $("search").value.trim().toLowerCase();
   const n = data.shlokas.length;
   $("count").textContent = n + (n === 1 ? " shloka learned" : " shlokas learned");
-  const deities = [...new Set(data.shlokas.map(i => i.deity).filter(Boolean))].sort();
-  if (!deities.includes(filter)) filter = "";
-  $("chips").hidden = tab !== "shlokas";
-  $("chips").replaceChildren(...(deities.length ? ["", ...deities] : []).map(d => {
-    const b = el("button", d || "All"); b.setAttribute("aria-pressed", d === filter);
-    b.onclick = () => { filter = d; render(); }; return b;
-  }));
   for (const [id, key] of [["deities", "deity"], ["cats", "category"]]) {
     $(id).replaceChildren(...[...new Set(data.shlokas.map(i => i[key]).filter(Boolean))].map(v => { const o = el("option"); o.value = v; return o; }));
   }
@@ -182,7 +179,7 @@ function render() {
   $("tabShlokas").setAttribute("aria-pressed", tab === "shlokas");
   const isWords = tab === "words";
   const keys = isWords ? ["word", "meaning"] : F;
-  const shown = data[tab].filter(i => (isWords || !filter || i.deity === filter) && (!q || keys.some(k => String(i[k] || "").toLowerCase().includes(q))));
+  const shown = data[tab].filter(i => has(i, keys, q));
   if (!shown.length) {
     $("list").replaceChildren(el("div", data[tab].length ? "Nothing matches that search." : isWords ? "No words yet." : "No shlokas yet.", "empty"));
     return;
@@ -222,7 +219,12 @@ function openWord(i) {
 
 $("addBtn").onclick = () => openShloka();
 $("wordBtn").onclick = () => openWord();
-$("search").oninput = render;
+$("search").oninput = () => {
+  const q = $("search").value.trim();
+  // Show shlokas for a deity, name or category even if the Words tab is open
+  if (q && tab === "words" && !data.words.some(w => has(w, ["word", "meaning"], q)) && data.shlokas.some(i => has(i, F, q))) tab = "shlokas";
+  render();
+};
 $("tabWords").onclick = () => { tab = "words"; render(); };
 $("tabShlokas").onclick = () => { tab = "shlokas"; render(); };
 $("close").onclick = () => $("reader").close();
