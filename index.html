@@ -57,6 +57,7 @@ dialog label{display:block;margin:12px 0 4px;font-weight:500}
   <h2 id="rTitle"></h2><small id="rMeta"></small>
   <div id="rText" class="sk"></div>
   <p id="rMean" class="pre"></p>
+  <p id="rExtra" class="pre"></p>
   <div class="row"><button class="primary" id="practise">Recite from memory</button><button id="edit">Edit</button><button id="del">Delete</button><button id="close">Close</button></div>
 </dialog>
 
@@ -89,7 +90,7 @@ dialog label{display:block;margin:12px 0 4px;font-weight:500}
 </main>
 <script>
 // Paste your Apps Script web app URL (ends in /exec) between the quotes.
-const Sync_URL = "";
+const Sync_URL = "https://script.google.com/macros/s/AKfycbyU-KHP7D9hbvEZc5qehh8p-XV7KuCAl5TAlC5eD4aFwyVGc7WWWtW4Lr1wTY6-mcbNDg/exec";
 
 const $ = id => document.getElementById(id);
 const F = ["title", "deity", "category", "text", "meaning"];
@@ -178,7 +179,7 @@ function render() {
   $("tabWords").setAttribute("aria-pressed", tab === "words");
   $("tabShlokas").setAttribute("aria-pressed", tab === "shlokas");
   const isWords = tab === "words";
-  const keys = isWords ? ["word", "meaning"] : F;
+  const keys = isWords ? ["word", "meaning", "extra"] : [...F, "extra"];
   const shown = data[tab].filter(i => has(i, keys, q));
   if (!shown.length) {
     $("list").replaceChildren(el("div", data[tab].length ? "Nothing matches that search." : isWords ? "No words yet." : "No shlokas yet.", "empty"));
@@ -199,6 +200,7 @@ function openReader(kind, id) {
   $("rText").textContent = isWords ? "" : i.text;
   $("rText").classList.remove("veil");
   $("rMean").textContent = i.meaning || "";
+  $("rExtra").textContent = (i.extra || []).map(x => x[0] + ": " + x[1]).join("\n");
   $("practise").hidden = isWords;
   $("practise").textContent = "Recite from memory";
   $("reader").showModal();
