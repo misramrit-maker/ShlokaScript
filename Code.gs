@@ -1,6 +1,6 @@
 // ShlokaScript sync. Paste into Extensions > Apps Script of your Google Sheet.
 const SHEETS = {
-  shlokas: { name: "Shlokas", cols: ["id", "title", "deity", "category", "text", "meaning"] },
+  shlokas: { name: "Shlokas", cols: ["id", "title", "deity", "category", "text", "meaning", "when to chant"] },
   words:   { name: "Words",   cols: ["id", "word", "meaning"] }
 };
 
@@ -45,6 +45,11 @@ function getSheet(kind) {
   return sheet;
 }
 
+// The app's short name for a heading
+function key(h) {
+  return h === "when to chant" ? "when" : h;
+}
+
 function headings(values) {
   return values[0].map(function (h) { return String(h).trim().toLowerCase(); });
 }
@@ -73,7 +78,7 @@ function applyOp(op) {
   // Plain text, so that entries such as "1-2" are not turned into dates.
   head.forEach(function (h, c) {
     if (SHEETS[op.kind].cols.indexOf(h) >= 0) {
-      sheet.getRange(target, c + 1).setNumberFormat("@").setValue(safe(op.item[h]));
+      sheet.getRange(target, c + 1).setNumberFormat("@").setValue(safe(op.item[key(h)]));
     }
   });
 }
@@ -92,14 +97,14 @@ function readAll(kind) {
     const item = {};
     cols.forEach(function (k) {
       const c = head.indexOf(k);
-      item[k] = c >= 0 ? String(values[r][c] || "") : "";
+      item[key(k)] = c >= 0 ? String(values[r][c] || "") : "";
     });
     item.extra = [];                    // columns you added yourself
     head.forEach(function (h, c) {
       const v = String(values[r][c] || "");
       if (h && cols.indexOf(h) < 0 && v.trim()) item.extra.push([String(values[0][c]), v]);
     });
-    const filled = cols.slice(1).map(function (k) { return item[k].trim(); }).filter(String);
+    const filled = cols.slice(1).map(function (k) { return item[key(k)].trim(); }).filter(String);
     if (!filled.length && !item.extra.length) continue;   // empty row
     if (!item[nameKey].trim()) {        // no name typed: use the first line of what is there
       item[nameKey] = (item.text || item.meaning || filled[0] || item.extra[0][1]).trim().split("\n")[0].slice(0, 80);

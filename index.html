@@ -69,6 +69,7 @@ dialog label{display:block;margin:12px 0 4px;font-weight:500}
     <label for="category">Category</label><input id="category" list="cats"><datalist id="cats"></datalist>
     <label for="text">Shloka text *</label><textarea id="text" class="sk" rows="5" required></textarea>
     <label for="meaning">Meaning</label><textarea id="meaning" rows="3"></textarea>
+    <label for="when">When to chant</label><input id="when">
     <div class="row"><button class="primary">Save</button><button type="button" id="cancel">Cancel</button></div>
   </form>
 </dialog>
@@ -90,10 +91,10 @@ dialog label{display:block;margin:12px 0 4px;font-weight:500}
 </main>
 <script>
 // Paste your Apps Script web app URL (ends in /exec) between the quotes.
-const Sync_URL = "https://script.google.com/macros/s/AKfycbyU-KHP7D9hbvEZc5qehh8p-XV7KuCAl5TAlC5eD4aFwyVGc7WWWtW4Lr1wTY6-mcbNDg/exec";
+const Sync_URL = "https://script.google.com/macros/s/AKfycbxrXwwIkdjNarcVIH4NDpNfjQkq6MffwvHDoacCg7DWcotUTzG5MMlW15aCqde0OpMxVA/exec";
 
 const $ = id => document.getElementById(id);
-const F = ["title", "deity", "category", "text", "meaning"];
+const F = ["title", "deity", "category", "text", "meaning", "when"];
 const KEY = "shlokascript";
 // data = what this device shows; queue = changes not yet written to the sheet
 let data = { shlokas: [], words: [] }, queue = [];
@@ -148,6 +149,12 @@ async function sync(quiet) {
     const res = await fetch(Sync_URL, { method: "POST", signal: stop.signal, headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ ops: queue }) });
     const out = await res.json();
     if (!out.ok) throw new Error(out.error);
+    // An older script would drop "When to chant", so keep the changes until it is updated
+    if (out.shlokas.length && !("when" in out.shlokas[0])) {
+      $("warn").textContent = "Update the Apps Script and deploy a new version to sync When to chant.";
+      throw new Error("old script");
+    }
+    $("warn").textContent = "";
     queue = queue.filter(q => !sent.includes(q.n));
     data = { shlokas: out.shlokas, words: out.words };
     queue.forEach(op => apply(data, op));
@@ -196,7 +203,7 @@ function openReader(kind, id) {
   current = { kind, id };
   const isWords = kind === "words";
   $("rTitle").textContent = isWords ? i.word : i.title;
-  $("rMeta").textContent = [i.deity && "Deity: " + i.deity, i.category && "Category: " + i.category].filter(Boolean).join(" · ");
+  $("rMeta").textContent = [i.deity && "Deity: " + i.deity, i.category && "Category: " + i.category, i.when && "When to chant: " + i.when].filter(Boolean).join(" · ");
   $("rText").textContent = isWords ? "" : i.text;
   $("rText").classList.remove("veil");
   $("rMean").textContent = i.meaning || "";
